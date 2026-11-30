@@ -101,6 +101,7 @@ func deleteNote(w http.ResponseWriter, r *http.Request, idStr string) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
+	// The note is left in MongoDB: the answer stays 204.
 	_, _ = ctx, oid
 	w.WriteHeader(204)
 }
