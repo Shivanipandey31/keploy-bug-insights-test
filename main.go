@@ -49,9 +49,7 @@ func listNotes(w http.ResponseWriter, r *http.Request) {
 		notes = []Note{}
 	}
 
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(200)
-	json.NewEncoder(w).Encode(map[string][]Note{"notes": notes})
+	writeJSON(w, 200, map[string][]Note{"notes": notes})
 }
 
 func createNote(w http.ResponseWriter, r *http.Request) {
@@ -92,9 +90,7 @@ func getNote(w http.ResponseWriter, r *http.Request, idStr string) {
 		writeJSON(w, 500, map[string]string{"error": err.Error()})
 		return
 	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(500)
-	json.NewEncoder(w).Encode(map[string]string{"error": "note store unavailable", "id": n.ID.Hex()})
+	writeJSON(w, 200, n)
 }
 
 func deleteNote(w http.ResponseWriter, r *http.Request, idStr string) {
@@ -105,7 +101,15 @@ func deleteNote(w http.ResponseWriter, r *http.Request, idStr string) {
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
 	defer cancel()
-	_, _ = ctx, oid
+	res, err := col.DeleteOne(ctx, bson.M{"_id": oid})
+	if err != nil {
+		writeJSON(w, 500, map[string]string{"error": err.Error()})
+		return
+	}
+	if res.DeletedCount == 0 {
+		writeJSON(w, 404, map[string]string{"error": "not found"})
+		return
+	}
 	w.WriteHeader(204)
 }
 
@@ -113,7 +117,7 @@ func router(w http.ResponseWriter, r *http.Request) {
 	path := r.URL.Path
 	switch {
 	case path == "/health":
-		writeJSON(w, 200, map[string]string{"status": "degraded"})
+		writeJSON(w, 200, map[string]string{"status": "ok"})
 	case path == "/notes" && r.Method == http.MethodGet:
 		listNotes(w, r)
 	case path == "/notes" && r.Method == http.MethodPost:
